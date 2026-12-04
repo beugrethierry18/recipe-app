@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<style>
+  body { font-family: -apple-system, Helvetica, Arial, sans-serif; max-width: 960px; margin: 0 auto; padding: 32px; color: #222; background: #fff; }
+  h1 { border-bottom: 3px solid #2c7be5; padding-bottom: 8px; }
+  h2 { color: #2c7be5; margin-top: 36px; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  th, td { border: 1px solid #ccc; padding: 8px 12px; text-align: left; }
+  th { background: #f0f4ff; }
+  code { background: #f4f4f4; padding: 1px 5px; border-radius: 4px; }
+  .mermaid { background: #fff; text-align: center; }
+  .note { color: #666; font-size: 0.9em; }
+</style>
+</head>
+<body>
+
+<h1>Architecture — Application de Collection de Recettes</h1>
+
+<h2>1. Vue d'ensemble</h2>
+<p>L'application suit une architecture <strong>client-serveur en 3 couches</strong> :</p>
+<ul>
+  <li><strong>Frontend</strong> : interface utilisateur (navigateur web)</li>
+  <li><strong>Backend</strong> : serveur d'API qui traite les requêtes</li>
+  <li><strong>Database</strong> : stockage persistant des recettes</li>
+</ul>
+
+<div class="mermaid">
+flowchart LR
+    U([👤 User]) -->|utilise| F
+    subgraph Client
+        F["Frontend<br/>(React / HTML+JS)"]
+    end
+    subgraph Serveur
+        B["Backend — API REST<br/>(Node/Express, Flask...)"]
+        D[("Database<br/>PostgreSQL / SQLite")]
+        B <-->|SQL| D
+    end
+    F <-->|"HTTP / JSON — GET POST PUT DELETE"| B
+</div>
+
+<h2>2. Composants</h2>
+<table>
+  <tr><th>Composant</th><th>Rôle</th></tr>
+  <tr><td><strong>User</strong></td><td>Utilise le navigateur pour créer, lire, modifier et supprimer des recettes.</td></tr>
+  <tr><td><strong>Frontend</strong></td><td>Affiche les écrans et formulaires. Envoie des requêtes HTTP à l'API REST du backend.</td></tr>
+  <tr><td><strong>Backend (API REST)</strong></td><td>Expose des endpoints (<code>/recipes</code>). Valide les données, exécute la logique métier et communique avec la base de données.</td></tr>
+  <tr><td><strong>Database</strong></td><td>Stocke les recettes de façon permanente (table <code>recipes</code> : id, title, ingredients, instructions, created_at).</td></tr>
+</table>
+
+<p><strong>Où sont stockées les données ?</strong> Dans une base de données relationnelle, accessible uniquement par le backend.<br>
+<strong>Communication frontend ↔ backend ?</strong> API REST : requêtes HTTP avec JSON (GET, POST, PUT, DELETE).</p>
+
+<h2>3. Endpoints de l'API</h2>
+<table>
+  <tr><th>Méthode</th><th>Endpoint</th><th>Action</th></tr>
+  <tr><td>POST</td><td><code>/recipes</code></td><td>Créer une recette</td></tr>
+  <tr><td>GET</td><td><code>/recipes</code></td><td>Lister toutes les recettes</td></tr>
+  <tr><td>GET</td><td><code>/recipes/:id</code></td><td>Voir une recette</td></tr>
+  <tr><td>PUT</td><td><code>/recipes/:id</code></td><td>Modifier une recette</td></tr>
+  <tr><td>DELETE</td><td><code>/recipes/:id</code></td><td>Supprimer une recette</td></tr>
+</table>
+
+<h2>4. Diagrammes de séquence</h2>
+
+<h3>a) Ajouter une nouvelle recette</h3>
+<div class="mermaid">
+sequenceDiagram
+    participant U as User
+    participant F as Frontend
+    participant B as Backend
+    participant D as Database
+    U->>F: Clique sur "Add Recipe" et remplit le formulaire
+    F->>B: POST /recipes (JSON : title, ingredients, instructions)
+    B->>B: Valide les données
+    B->>D: INSERT INTO recipes (...)
+    D-->>B: Nouvelle recette créée (id = 42)
+    B-->>F: 201 Created + recette
+    F->>U: Affiche confirmation / met à jour la liste
+</div>
+
+<h3>b) Voir une recette précise</h3>
+<div class="mermaid">
+sequenceDiagram
+    participant U as User
+    participant F as Frontend
+    participant B as Backend
+    participant D as Database
+    U->>F: Clique sur une recette (id = 42)
+    F->>B: GET /recipes/42
+    B->>D: SELECT * FROM recipes WHERE id = 42
+    D-->>B: Recette trouvée
+    B-->>F: 200 OK + JSON recette
+    F->>U: Affiche les détails (titre, ingrédients, instructions)
+</div>
+
+<h3>c) Modifier une recette existante</h3>
+<div class="mermaid">
+sequenceDiagram
+    participant U as User
+    participant F as Frontend
+    participant B as Backend
+    participant D as Database
+    U->>F: Clique "Edit" et modifie le formulaire
+    F->>B: PUT /recipes/42 (JSON modifié)
+    B->>B: Valide les données
+    B->>D: UPDATE recipes SET ... WHERE id = 42
+    D-->>B: 1 ligne mise à jour
+    B-->>F: 200 OK + recette mise à jour
+    F->>U: Affiche la recette modifiée
+</div>
+
+<h3>d) Supprimer une recette</h3>
+<div class="mermaid">
+sequenceDiagram
+    participant U as User
+    participant F as Frontend
+    participant B as Backend
+    participant D as Database
+    U->>F: Clique sur "Delete" (bouton poubelle)
+    F->>U: Demande de confirmation ?
+    U->>F: Confirme la suppression
+    F->>B: DELETE /recipes/42
+    B->>D: DELETE FROM recipes WHERE id = 42
+    D-->>B: 1 ligne supprimée
+    B-->>F: 204 No Content
+    F->>U: Retire la recette de la liste affichée
+</div>
+
+<h3>e) Voir toutes les recettes</h3>
+<div class="mermaid">
+sequenceDiagram
+    participant U as User
+    participant F as Frontend
+    participant B as Backend
+    participant D as Database
+    U->>F: Ouvre la page d'accueil
+    F->>B: GET /recipes
+    B->>D: SELECT * FROM recipes ORDER BY created_at DESC
+    D-->>B: Liste de toutes les recettes
+    B-->>F: 200 OK + JSON [recettes]
+    F->>U: Affiche la liste (cartes / titres cliquables)
+</div>
+
+<h3>f) Cas d'erreur — recette inexistante</h3>
+<div class="mermaid">
+sequenceDiagram
+    participant U as User
+    participant F as Frontend
+    participant B as Backend
+    participant D as Database
+    U->>F: Clique sur une recette
+    F->>B: GET /recipes/999 (n'existe pas)
+    B->>D: SELECT * FROM recipes WHERE id = 999
+    D-->>B: Aucun résultat
+    B-->>F: 404 Not Found
+    F->>U: Affiche "Recette introuvable"
+</div>
+
+<h2>5. Résumé</h2>
+<ul>
+  <li>Le frontend ne touche <strong>jamais</strong> la base de données directement — tout passe par le backend.</li>
+  <li>Le backend sert de couche de sécurité et de logique : validation, codes HTTP (400/404/500), accès à la DB.</li>
+  <li>La communication frontend ↔ backend utilise HTTP + JSON, le standard des API REST.</li>
+</ul>
+
+<p class="note">Architecture : Client → Backend (API REST) → Database — CRUD complet.</p>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true, theme: 'default', sequence: { useMaxWidth: false } });</script>
+</body>
+</html>

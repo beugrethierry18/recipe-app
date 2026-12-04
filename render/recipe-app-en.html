@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  body { font-family: -apple-system, Helvetica, Arial, sans-serif; max-width: 960px; margin: 0 auto; padding: 32px; color: #222; background: #fff; }
+  h1 { border-bottom: 3px solid #2c7be5; padding-bottom: 8px; }
+  h2 { color: #2c7be5; margin-top: 36px; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  th, td { border: 1px solid #ccc; padding: 8px 12px; text-align: left; }
+  th { background: #f0f4ff; }
+  code { background: #f4f4f4; padding: 1px 5px; border-radius: 4px; }
+  .mermaid { background: #fff; text-align: center; }
+  .note { color: #666; font-size: 0.9em; }
+</style>
+</head>
+<body>
+
+<h1>Architecture — Recipe Collection App</h1>
+
+<h2>1. Vue d'ensemble</h2>
+<p>The app follows a <strong>3-tier client-server architecture</strong>:</p>
+<ul>
+  <li><strong>Frontend</strong>: user interface (web browser)</li>
+  <li><strong>Backend</strong>: API server that processes requests</li>
+  <li><strong>Database</strong>: persistent storage for recipes</li>
+</ul>
+
+<div class="mermaid">
+flowchart LR
+    U([👤 User]) -->|utilise| F
+    subgraph Client
+        F["Frontend<br/>(React / HTML+JS)"]
+    end
+    subgraph Serveur
+        B["Backend — API REST<br/>(Node/Express, Flask...)"]
+        D[("Database<br/>PostgreSQL / SQLite")]
+        B <-->|SQL| D
+    end
+    F <-->|"HTTP / JSON — GET POST PUT DELETE"| B
+</div>
+
+<h2>2. Components</h2>
+<table>
+  <tr><th>Component</th><th>Role</th></tr>
+  <tr><td><strong>User</strong></td><td>Uses the browser to create, read, update and delete recipes.</td></tr>
+  <tr><td><strong>Frontend</strong></td><td>Displays screens and forms. Sends HTTP requests to the backend REST API.</td></tr>
+  <tr><td><strong>Backend (REST API)</strong></td><td>Exposes endpoints (<code>/recipes</code>). Validates data, runs business logic and talks to the database.</td></tr>
+  <tr><td><strong>Database</strong></td><td>Stores recipes permanently (table <code>recipes</code>: id, title, ingredients, instructions, created_at).</td></tr>
+</table>
+
+<p><strong>Where is the data stored?</strong> In a relational database, accessible only by the backend.<br>
+<strong>How does the frontend talk to the backend?</strong> REST API: HTTP requests with JSON (GET, POST, PUT, DELETE).</p>
+
+<h2>3. API Endpoints</h2>
+<table>
+  <tr><th>Method</th><th>Endpoint</th><th>Action</th></tr>
+  <tr><td>POST</td><td><code>/recipes</code></td><td>Create a recipe</td></tr>
+  <tr><td>GET</td><td><code>/recipes</code></td><td>List all recipes</td></tr>
+  <tr><td>GET</td><td><code>/recipes/:id</code></td><td>View a recipe</td></tr>
+  <tr><td>PUT</td><td><code>/recipes/:id</code></td><td>Update a recipe</td></tr>
+  <tr><td>DELETE</td><td><code>/recipes/:id</code></td><td>Delete a recipe</td></tr>
+</table>
+
+<h2>4. Sequence Diagrams</h2>
+
+<h3>a) Add a new recipe</h3>
+<div class="mermaid">
+sequenceDiagram
+    participant U as User
+    participant F as Frontend
+    participant B as Backend
+    participant D as Database
+    U->>F: Clicks "Add Recipe" and fills the form
+    F->>B: POST /recipes (JSON: title, ingredients, instructions)
+    B->>B: Validates the data
+    B->>D: INSERT INTO recipes (...)
+    D-->>B: New recipe created (id = 42)
+    B-->>F: 201 Created + recipe
+    F->>U: Shows confirmation / updates the list
+</div>
+
+<h3>b) View a specific recipe</h3>
+<div class="mermaid">
+sequenceDiagram
+    participant U as User
+    participant F as Frontend
+    participant B as Backend
+    participant D as Database
+    U->>F: Clicks on a recipe (id = 42)
+    F->>B: GET /recipes/42
+    B->>D: SELECT * FROM recipes WHERE id = 42
+    D-->>B: Recipe found
+    B-->>F: 200 OK + recipe JSON
+    F->>U: Shows details (title, ingredients, instructions)
+</div>
+
+<h3>c) Edit an existing recipe</h3>
+<div class="mermaid">
+sequenceDiagram
+    participant U as User
+    participant F as Frontend
+    participant B as Backend
+    participant D as Database
+    U->>F: Clicks "Edit" and modifies the form
+    F->>B: PUT /recipes/42 (modified JSON)
+    B->>B: Validates the data
+    B->>D: UPDATE recipes SET ... WHERE id = 42
+    D-->>B: 1 row updated
+    B-->>F: 200 OK + updated recipe
+    F->>U: Shows the updated recipe
+</div>
+
+<h3>d) Delete a recipe</h3>
+<div class="mermaid">
+sequenceDiagram
+    participant U as User
+    participant F as Frontend
+    participant B as Backend
+    participant D as Database
+    U->>F: Clicks "Delete" (trash button)
+    F->>U: Asks for confirmation?
+    U->>F: Confirms deletion
+    F->>B: DELETE /recipes/42
+    B->>D: DELETE FROM recipes WHERE id = 42
+    D-->>B: 1 row deleted
+    B-->>F: 204 No Content
+    F->>U: Removes recipe from displayed list
+</div>
+
+<h3>e) View all recipes</h3>
+<div class="mermaid">
+sequenceDiagram
+    participant U as User
+    participant F as Frontend
+    participant B as Backend
+    participant D as Database
+    U->>F: Opens the home page
+    F->>B: GET /recipes
+    B->>D: SELECT * FROM recipes ORDER BY created_at DESC
+    D-->>B: List of all recipes
+    B-->>F: 200 OK + JSON [recipes]
+    F->>U: Shows the list (cards / clickable titles)
+</div>
+
+<h3>f) Error case — recipe not found</h3>
+<div class="mermaid">
+sequenceDiagram
+    participant U as User
+    participant F as Frontend
+    participant B as Backend
+    participant D as Database
+    U->>F: Clicks on a recipe
+    F->>B: GET /recipes/999 (does not exist)
+    B->>D: SELECT * FROM recipes WHERE id = 999
+    D-->>B: No result
+    B-->>F: 404 Not Found
+    F->>U: Shows "Recipe not found"
+</div>
+
+<h2>5. Summary</h2>
+<ul>
+  <li>The frontend <strong>never</strong> touches the database directly — everything goes through the backend.</li>
+  <li>The backend acts as the security and logic layer: validation, HTTP codes (400/404/500), DB access.</li>
+  <li>Frontend ↔ backend communication uses HTTP + JSON, the REST API standard.</li>
+</ul>
+
+<p class="note">Architecture: Client → Backend (REST API) → Database — full CRUD.</p>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true, theme: 'default', sequence: { useMaxWidth: false } });</script>
+</body>
+</html>

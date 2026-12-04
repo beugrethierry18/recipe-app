@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Mes Recettes</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; }
+    .card { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 0.75rem 0; }
+    input, textarea { width: 100%; box-sizing: border-box; margin: 0.25rem 0 0.75rem; padding: 0.5rem; }
+    button { cursor: pointer; padding: 0.5rem 1rem; }
+    .actions button { margin-right: 0.5rem; }
+    .danger { color: #b00; }
+    h2 { margin-bottom: 0.25rem; }
+  </style>
+</head>
+<body>
+  <h1>🍳 Mes Recettes</h1>
+
+  <div class="card">
+    <h2 id="form-title">Ajouter une recette</h2>
+    <input id="title" placeholder="Titre" required>
+    <textarea id="ingredients" rows="3" placeholder="Ingrédients (un par ligne)"></textarea>
+    <textarea id="instructions" rows="4" placeholder="Instructions"></textarea>
+    <button onclick="saveRecipe()">Enregistrer</button>
+    <button onclick="resetForm()">Annuler</button>
+  </div>
+
+  <div id="list"></div>
+
+  <script>
+    const API = '/api/recipes';
+    let editingId = null;
+
+    async function loadRecipes() {
+      const recipes = await (await fetch(API)).json();
+      const list = document.getElementById('list');
+      list.innerHTML = recipes.map(r => `
+        <div class="card">
+          <h2>${escapeHtml(r.title)}</h2>
+          <p><strong>Ingrédients :</strong><br>${escapeHtml(r.ingredients).replace(/\n/g, '<br>')}</p>
+          <p><strong>Instructions :</strong><br>${escapeHtml(r.instructions).replace(/\n/g, '<br>')}</p>
+          <div class="actions">
+            <button onclick='editRecipe(${JSON.stringify(r).replace(/'/g, "&#39;")})'>Modifier</button>
+            <button class="danger" onclick="deleteRecipe(${r.id})">Supprimer</button>
+          </div>
+        </div>`).join('') || '<p>Aucune recette pour le moment.</p>';
+    }
+
+    async function saveRecipe() {
+      const body = {
+        title: document.getElementById('title').value.trim(),
+        ingredients: document.getElementById('ingredients').value.trim(),
+        instructions: document.getElementById('instructions').value.trim(),
+      };
+      if (!body.title || !body.ingredients || !body.instructions) {
+        return alert('Tous les champs sont requis');
+      }
+      const url = editingId ? `${API}/${editingId}` : API;
+      const method = editingId ? 'PUT' : 'POST';
+      await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      resetForm();
+      loadRecipes();
+    }
+
+    function editRecipe(r) {
+      editingId = r.id;
+      document.getElementById('form-title').textContent = 'Modifier la recette';
+      document.getElementById('title').value = r.title;
+      document.getElementById('ingredients').value = r.ingredients;
+      document.getElementById('instructions').value = r.instructions;
+      window.scrollTo(0, 0);
+    }
+
+    async function deleteRecipe(id) {
+      if (!confirm('Supprimer cette recette ?')) return;
+      await fetch(`${API}/${id}`, { method: 'DELETE' });
+      loadRecipes();
+    }
+
+    function resetForm() {
+      editingId = null;
+      document.getElementById('form-title').textContent = 'Ajouter une recette';
+      document.getElementById('title').value = '';
+      document.getElementById('ingredients').value = '';
+      document.getElementById('instructions').value = '';
+    }
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    loadRecipes();
+  </script>
+</body>
+</html>
